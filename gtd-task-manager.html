@@ -676,6 +676,146 @@
             border-radius: 3px;
             font-family: monospace;
         }
+
+        /* 日曆視圖 */
+        .calendar-section {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+        }
+
+        body.dark-mode .calendar-section {
+            background: #2d2d44;
+        }
+
+        .calendar-section h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+        }
+
+        .calendar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .calendar-nav {
+            display: flex;
+            gap: 10px;
+        }
+
+        .calendar-nav button {
+            padding: 8px 16px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9em;
+        }
+
+        .calendar-nav button:hover {
+            background: #764ba2;
+        }
+
+        .calendar-month {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #333;
+        }
+
+        body.dark-mode .calendar-month {
+            color: #e0e0e0;
+        }
+
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 5px;
+        }
+
+        .calendar-day-header {
+            text-align: center;
+            font-weight: 600;
+            padding: 10px;
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        body.dark-mode .calendar-day-header {
+            color: #b0b0b0;
+        }
+
+        .calendar-day {
+            aspect-ratio: 1;
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            min-height: 80px;
+        }
+
+        body.dark-mode .calendar-day {
+            background: #363654;
+        }
+
+        .calendar-day:hover {
+            background: #e9ecef;
+            transform: scale(1.05);
+        }
+
+        body.dark-mode .calendar-day:hover {
+            background: #40406a;
+        }
+
+        .calendar-day.other-month {
+            opacity: 0.3;
+        }
+
+        .calendar-day.today {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .calendar-day-number {
+            font-weight: 600;
+            font-size: 0.9em;
+            margin-bottom: 5px;
+        }
+
+        .calendar-day-tasks {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .calendar-task-dot {
+            width: 100%;
+            height: 4px;
+            border-radius: 2px;
+            font-size: 0.7em;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            padding: 0 2px;
+        }
+
+        .calendar-task-dot.high {
+            background: #dc3545;
+        }
+
+        .calendar-task-dot.medium {
+            background: #ffc107;
+        }
+
+        .calendar-task-dot.low {
+            background: #28a745;
+        }
     </style>
 </head>
 <body>
@@ -724,6 +864,19 @@
                     <div class="pie-chart" id="completion-chart"></div>
                 </div>
             </div>
+        </div>
+
+        <!-- 日曆視圖 -->
+        <div class="calendar-section">
+            <h2>📅 日曆視圖</h2>
+            <div class="calendar-header">
+                <div class="calendar-nav">
+                    <button onclick="changeMonth(-1)">◀ 上個月</button>
+                    <button onclick="changeMonth(1)">下個月 ▶</button>
+                </div>
+                <div class="calendar-month" id="calendar-month"></div>
+            </div>
+            <div class="calendar-grid" id="calendar-grid"></div>
         </div>
 
         <div class="main-grid">
@@ -1374,6 +1527,118 @@
 
         window.addEventListener('online', updateOnlineStatus);
         window.addEventListener('offline', updateOnlineStatus);
+
+        // 日曆功能
+        let currentDate = new Date();
+
+        function changeMonth(delta) {
+            currentDate.setMonth(currentDate.getMonth() + delta);
+            renderCalendar();
+        }
+
+        function renderCalendar() {
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+            
+            // 更新月份標題
+            const monthNames = ['一月', '二月', '三月', '四月', '五月', '六月', 
+                              '七月', '八月', '九月', '十月', '十一月', '十二月'];
+            document.getElementById('calendar-month').textContent = `${year}年 ${monthNames[month]}`;
+            
+            // 計算月份的第一天和最後一天
+            const firstDay = new Date(year, month, 1);
+            const lastDay = new Date(year, month + 1, 0);
+            const daysInMonth = lastDay.getDate();
+            const startDayOfWeek = firstDay.getDay();
+            
+            // 計算上個月需要顯示的天數
+            const prevMonthLastDay = new Date(year, month, 0).getDate();
+            
+            const grid = document.getElementById('calendar-grid');
+            grid.innerHTML = '';
+            
+            // 添加星期標題
+            const dayHeaders = ['日', '一', '二', '三', '四', '五', '六'];
+            dayHeaders.forEach(day => {
+                const header = document.createElement('div');
+                header.className = 'calendar-day-header';
+                header.textContent = day;
+                grid.appendChild(header);
+            });
+            
+            // 添加上個月的日期
+            for (let i = startDayOfWeek - 1; i >= 0; i--) {
+                const day = prevMonthLastDay - i;
+                const dayCell = createDayCell(day, true, new Date(year, month - 1, day));
+                grid.appendChild(dayCell);
+            }
+            
+            // 添加當月的日期
+            const today = new Date();
+            for (let day = 1; day <= daysInMonth; day++) {
+                const isToday = year === today.getFullYear() && 
+                               month === today.getMonth() && 
+                               day === today.getDate();
+                const date = new Date(year, month, day);
+                const dayCell = createDayCell(day, false, date, isToday);
+                grid.appendChild(dayCell);
+            }
+            
+            // 添加下個月的日期
+            const totalCells = grid.children.length - 7; // 減去星期標題
+            const remainingCells = 42 - totalCells; // 6 行 x 7 天 = 42
+            for (let day = 1; day <= remainingCells; day++) {
+                const dayCell = createDayCell(day, true, new Date(year, month + 1, day));
+                grid.appendChild(dayCell);
+            }
+        }
+
+        function createDayCell(day, isOtherMonth, date, isToday = false) {
+            const cell = document.createElement('div');
+            cell.className = 'calendar-day';
+            if (isOtherMonth) cell.classList.add('other-month');
+            if (isToday) cell.classList.add('today');
+            
+            const dayNumber = document.createElement('div');
+            dayNumber.className = 'calendar-day-number';
+            dayNumber.textContent = day;
+            cell.appendChild(dayNumber);
+            
+            // 查找該日期的任務
+            const dateStr = date.toISOString().split('T')[0];
+            const dayTasks = tasks.filter(task => {
+                if (!task.due) return false;
+                const taskDate = new Date(task.due).toISOString().split('T')[0];
+                return taskDate === dateStr;
+            });
+            
+            if (dayTasks.length > 0) {
+                const tasksContainer = document.createElement('div');
+                tasksContainer.className = 'calendar-day-tasks';
+                
+                dayTasks.slice(0, 3).forEach(task => {
+                    const dot = document.createElement('div');
+                    dot.className = `calendar-task-dot ${task.priority}`;
+                    dot.textContent = task.title;
+                    dot.title = task.title;
+                    tasksContainer.appendChild(dot);
+                });
+                
+                if (dayTasks.length > 3) {
+                    const more = document.createElement('div');
+                    more.style.cssText = 'font-size: 0.7em; color: #666; padding: 0 2px;';
+                    more.textContent = `+${dayTasks.length - 3}`;
+                    tasksContainer.appendChild(more);
+                }
+                
+                cell.appendChild(tasksContainer);
+            }
+            
+            return cell;
+        }
+
+        // 初始化日曆
+        renderCalendar();
 
         // 更新統計
         function updateStats() {
