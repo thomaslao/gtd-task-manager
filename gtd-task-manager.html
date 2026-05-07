@@ -1,0 +1,1540 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="基於 GTD 理念的任務管理系統，清空大腦，建立可靠的第二大腦">
+    <meta name="theme-color" content="#667eea">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="GTD任務">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="apple-touch-icon" href="./icon-192.png">
+    <title>GTD 任務管理系統 - 第二大腦</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        header h1 {
+            color: #667eea;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+
+        .stat-card h3 {
+            color: #666;
+            font-size: 0.9em;
+            margin-bottom: 10px;
+        }
+
+        .stat-card .number {
+            color: #667eea;
+            font-size: 2.5em;
+            font-weight: bold;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .capture-section {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .capture-section h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.8em;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        .input-group label {
+            display: block;
+            color: #333;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+
+        .input-group input,
+        .input-group textarea,
+        .input-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        .input-group input:focus,
+        .input-group textarea:focus,
+        .input-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .input-group textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            width: 100%;
+            font-weight: 500;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .tasks-section {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .tab {
+            padding: 10px 20px;
+            background: #f0f0f0;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.95em;
+            transition: all 0.3s;
+        }
+
+        .tab.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .task-list {
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .task-item {
+            background: #f8f9fa;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+            transition: all 0.3s;
+        }
+
+        .task-item:hover {
+            background: #e9ecef;
+            transform: translateX(5px);
+        }
+
+        .task-item.completed {
+            opacity: 0.6;
+            border-left-color: #28a745;
+        }
+
+        .task-item.completed .task-title {
+            text-decoration: line-through;
+        }
+
+        .task-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .task-title {
+            font-weight: 600;
+            color: #333;
+            font-size: 1.1em;
+        }
+
+        .task-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .task-btn {
+            padding: 5px 12px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.85em;
+            transition: all 0.2s;
+        }
+
+        .btn-complete {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-edit {
+            background: #007bff;
+            color: white;
+        }
+
+        .btn-delete {
+            background: #dc3545;
+            color: white;
+        }
+
+        .subtasks {
+            margin-top: 10px;
+            padding-left: 20px;
+        }
+
+        .subtask-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 0;
+            font-size: 0.9em;
+            color: #555;
+        }
+
+        .subtask-item input[type="checkbox"] {
+            cursor: pointer;
+        }
+
+        .subtask-item.completed {
+            text-decoration: line-through;
+            opacity: 0.6;
+        }
+
+        .add-subtask {
+            margin-top: 8px;
+            display: flex;
+            gap: 8px;
+        }
+
+        .add-subtask input {
+            flex: 1;
+            padding: 5px 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 0.9em;
+        }
+
+        .add-subtask button {
+            padding: 5px 12px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.85em;
+        }
+
+        .task-meta {
+            display: flex;
+            gap: 15px;
+            font-size: 0.85em;
+            color: #666;
+            margin-top: 8px;
+        }
+
+        .task-meta span {
+            background: white;
+            padding: 3px 8px;
+            border-radius: 4px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+
+        .empty-state i {
+            font-size: 4em;
+            margin-bottom: 20px;
+        }
+
+        .review-section {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .review-section h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+        }
+
+        .review-actions {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+        }
+
+        .review-btn {
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .review-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        @media (max-width: 768px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            header h1 {
+                font-size: 1.8em;
+            }
+        }
+
+        .priority-high { border-left-color: #dc3545; }
+        .priority-medium { border-left-color: #ffc107; }
+        .priority-low { border-left-color: #28a745; }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 0.75em;
+            font-weight: 600;
+        }
+
+        .badge-next { background: #667eea; color: white; }
+        .badge-waiting { background: #ffc107; color: #333; }
+        .badge-project { background: #17a2b8; color: white; }
+        .badge-someday { background: #6c757d; color: white; }
+
+        /* 深色模式 */
+        body.dark-mode {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        }
+
+        body.dark-mode header,
+        body.dark-mode .stat-card,
+        body.dark-mode .capture-section,
+        body.dark-mode .tasks-section,
+        body.dark-mode .review-section {
+            background: #2d2d44;
+            color: #e0e0e0;
+        }
+
+        body.dark-mode .task-item {
+            background: #363654;
+        }
+
+        body.dark-mode .task-item:hover {
+            background: #40406a;
+        }
+
+        body.dark-mode .task-title {
+            color: #e0e0e0;
+        }
+
+        body.dark-mode .input-group input,
+        body.dark-mode .input-group textarea,
+        body.dark-mode .input-group select {
+            background: #363654;
+            border-color: #4a4a6a;
+            color: #e0e0e0;
+        }
+
+        body.dark-mode .tab {
+            background: #363654;
+            color: #e0e0e0;
+        }
+
+        body.dark-mode .task-meta span {
+            background: #363654;
+            color: #e0e0e0;
+        }
+
+        .theme-toggle {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 1.2em;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            transition: all 0.3s;
+            z-index: 100;
+        }
+
+        body.dark-mode .theme-toggle {
+            background: #2d2d44;
+        }
+
+        /* 搜尋框 */
+        .search-bar {
+            margin-bottom: 20px;
+        }
+
+        .search-bar input {
+            width: 100%;
+            padding: 12px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        body.dark-mode .search-bar input {
+            background: #363654;
+            border-color: #4a4a6a;
+            color: #e0e0e0;
+        }
+
+        .search-bar input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        /* 編輯模態框 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        body.dark-mode .modal-content {
+            background: #2d2d44;
+            color: #e0e0e0;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-header h3 {
+            color: #667eea;
+            font-size: 1.5em;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 1.5em;
+            cursor: pointer;
+            color: #999;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .modal-actions button {
+            flex: 1;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+        }
+
+        /* 統計圖表 */
+        .chart-section {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+        }
+
+        body.dark-mode .chart-section {
+            background: #2d2d44;
+        }
+
+        .chart-section h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+        }
+
+        .chart-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .chart-box {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+        }
+
+        body.dark-mode .chart-box {
+            background: #363654;
+        }
+
+        .chart-box h3 {
+            margin-bottom: 15px;
+            color: #333;
+            font-size: 1.1em;
+        }
+
+        body.dark-mode .chart-box h3 {
+            color: #e0e0e0;
+        }
+
+        .bar-chart {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .bar-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .bar-label {
+            min-width: 80px;
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        body.dark-mode .bar-label {
+            color: #b0b0b0;
+        }
+
+        .bar-wrapper {
+            flex: 1;
+            background: #e0e0e0;
+            border-radius: 5px;
+            height: 25px;
+            overflow: hidden;
+        }
+
+        body.dark-mode .bar-wrapper {
+            background: #4a4a6a;
+        }
+
+        .bar-fill {
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.5s ease;
+            display: flex;
+            align-items: center;
+            padding-left: 10px;
+            color: white;
+            font-size: 0.85em;
+            font-weight: 600;
+        }
+
+        .pie-chart {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 30px;
+        }
+
+        .pie-legend {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9em;
+        }
+
+        .legend-color {
+            width: 15px;
+            height: 15px;
+            border-radius: 3px;
+        }
+
+        /* 鍵盤快捷鍵提示 */
+        .shortcuts-hint {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 15px 20px;
+            border-radius: 10px;
+            font-size: 0.85em;
+            display: none;
+            z-index: 100;
+        }
+
+        .shortcuts-hint.active {
+            display: block;
+        }
+
+        .shortcuts-hint kbd {
+            background: #555;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <button class="theme-toggle" onclick="toggleTheme()" title="切換深色模式">🌙</button>
+        <button class="theme-toggle" style="right: 70px;" onclick="installPWA()" id="install-btn" title="安裝應用" hidden>📲</button>
+        
+        <header>
+            <h1>🧠 GTD 任務管理系統</h1>
+            <p>清空大腦，建立可靠的第二大腦</p>
+        </header>
+
+        <div class="stats">
+            <div class="stat-card">
+                <h3>收集箱</h3>
+                <div class="number" id="inbox-count">0</div>
+            </div>
+            <div class="stat-card">
+                <h3>下一步行動</h3>
+                <div class="number" id="next-count">0</div>
+            </div>
+            <div class="stat-card">
+                <h3>今日完成</h3>
+                <div class="number" id="completed-count">0</div>
+            </div>
+            <div class="stat-card">
+                <h3>等待中</h3>
+                <div class="number" id="waiting-count">0</div>
+            </div>
+        </div>
+
+        <!-- 統計圖表 -->
+        <div class="chart-section">
+            <h2>📊 任務統計</h2>
+            <div class="chart-container">
+                <div class="chart-box">
+                    <h3>按分類分佈</h3>
+                    <div class="bar-chart" id="category-chart"></div>
+                </div>
+                <div class="chart-box">
+                    <h3>按優先級分佈</h3>
+                    <div class="bar-chart" id="priority-chart"></div>
+                </div>
+                <div class="chart-box">
+                    <h3>完成進度</h3>
+                    <div class="pie-chart" id="completion-chart"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="main-grid">
+            <div class="capture-section">
+                <h2>📝 快速收集</h2>
+                <form id="task-form">
+                    <div class="input-group">
+                        <label for="task-title">任務標題 *</label>
+                        <input type="text" id="task-title" placeholder="輸入任務名稱..." required>
+                    </div>
+                    
+                    <div class="input-group">
+                        <label for="task-desc">詳細描述</label>
+                        <textarea id="task-desc" placeholder="添加更多細節..."></textarea>
+                    </div>
+                    
+                    <div class="input-group">
+                        <label for="task-category">分類</label>
+                        <select id="task-category">
+                            <option value="inbox">收集箱</option>
+                            <option value="next">下一步行動</option>
+                            <option value="waiting">等待他人</option>
+                            <option value="project">項目</option>
+                            <option value="someday">未來/也許</option>
+                        </select>
+                    </div>
+                    
+                    <div class="input-group">
+                        <label for="task-priority">優先級</label>
+                        <select id="task-priority">
+                            <option value="low">低</option>
+                            <option value="medium" selected>中</option>
+                            <option value="high">高</option>
+                        </select>
+                    </div>
+                    
+                    <div class="input-group">
+                        <label for="task-due">截止時間</label>
+                        <input type="datetime-local" id="task-due">
+                    </div>
+                    
+                    <button type="submit" class="btn">✨ 添加任務</button>
+                </form>
+            </div>
+
+            <div class="tasks-section">
+                <h2>📋 任務清單</h2>
+                
+                <div class="search-bar">
+                    <input type="text" id="search-input" placeholder="🔍 搜尋任務...">
+                </div>
+                
+                <div class="tabs">
+                    <button class="tab active" data-tab="all">全部</button>
+                    <button class="tab" data-tab="inbox">收集箱</button>
+                    <button class="tab" data-tab="next">下一步行動</button>
+                    <button class="tab" data-tab="waiting">等待他人</button>
+                    <button class="tab" data-tab="project">項目</button>
+                    <button class="tab" data-tab="someday">未來/也許</button>
+                    <button class="tab" data-tab="completed">已完成</button>
+                </div>
+                <div class="task-list" id="task-list"></div>
+            </div>
+        </div>
+
+        <div class="review-section">
+            <h2>🔄 回顧與整理</h2>
+            <div class="review-actions">
+                <button class="review-btn" onclick="clearInbox()">📥 清空收集箱</button>
+                <button class="review-btn" onclick="reviewTasks()">📊 每週回顧</button>
+                <button class="review-btn" onclick="exportTasks()">💾 匯出任務</button>
+                <button class="review-btn" onclick="document.getElementById('import-file').click()">📤 匯入任務</button>
+                <button class="review-btn" onclick="clearCompleted()">✅ 清除已完成</button>
+            </div>
+            <input type="file" id="import-file" style="display: none;" accept=".json" onchange="importTasks(event)">
+        </div>
+
+        <!-- 鍵盤快捷鍵提示 -->
+        <div class="shortcuts-hint" id="shortcuts-hint">
+            <div><kbd>Ctrl</kbd> + <kbd>K</kbd> 搜尋</div>
+            <div><kbd>Ctrl</kbd> + <kbd>N</kbd> 新增任務</div>
+            <div><kbd>Ctrl</kbd> + <kbd>D</kbd> 深色模式</div>
+            <div><kbd>?</kbd> 顯示/隱藏快捷鍵</div>
+        </div>
+    </div>
+
+    <!-- 編輯模態框 -->
+    <div class="modal" id="edit-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>✏️ 編輯任務</h3>
+                <button class="modal-close" onclick="closeEditModal()">&times;</button>
+            </div>
+            <form id="edit-form">
+                <input type="hidden" id="edit-id">
+                <div class="input-group">
+                    <label for="edit-title">任務標題 *</label>
+                    <input type="text" id="edit-title" required>
+                </div>
+                <div class="input-group">
+                    <label for="edit-desc">詳細描述</label>
+                    <textarea id="edit-desc"></textarea>
+                </div>
+                <div class="input-group">
+                    <label for="edit-category">分類</label>
+                    <select id="edit-category">
+                        <option value="inbox">收集箱</option>
+                        <option value="next">下一步行動</option>
+                        <option value="waiting">等待他人</option>
+                        <option value="project">項目</option>
+                        <option value="someday">未來/也許</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label for="edit-priority">優先級</label>
+                    <select id="edit-priority">
+                        <option value="low">低</option>
+                        <option value="medium">中</option>
+                        <option value="high">高</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label for="edit-due">截止時間</label>
+                    <input type="datetime-local" id="edit-due">
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeEditModal()">取消</button>
+                    <button type="submit" class="btn">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // 任務管理系統
+        let tasks = JSON.parse(localStorage.getItem('gtd-tasks')) || [];
+        let currentTab = 'all';
+        let searchQuery = '';
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            renderTasks();
+            updateStats();
+            renderCharts();
+            setupTabs();
+            setupForm();
+            setupSearch();
+            setupEditForm();
+            loadTheme();
+            setupKeyboardShortcuts();
+            checkReminders();
+            setInterval(checkReminders, 60000); // 每分鐘檢查提醒
+        });
+
+        // 設置標籤切換
+        function setupTabs() {
+            const tabs = document.querySelectorAll('.tab');
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    tabs.forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+                    currentTab = tab.dataset.tab;
+                    renderTasks();
+                });
+            });
+        }
+
+        // 設置表單提交
+        function setupForm() {
+            const form = document.getElementById('task-form');
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                
+                const task = {
+                    id: Date.now(),
+                    title: document.getElementById('task-title').value,
+                    description: document.getElementById('task-desc').value,
+                    category: document.getElementById('task-category').value,
+                    priority: document.getElementById('task-priority').value,
+                    due: document.getElementById('task-due').value,
+                    completed: false,
+                    subtasks: [],
+                    createdAt: new Date().toISOString()
+                };
+
+                tasks.unshift(task);
+                saveTasks();
+                renderTasks();
+                updateStats();
+                form.reset();
+                
+                // 顯示成功提示
+                showNotification('任務已添加！');
+            });
+        }
+
+        // 設置搜尋功能
+        function setupSearch() {
+            const searchInput = document.getElementById('search-input');
+            searchInput.addEventListener('input', (e) => {
+                searchQuery = e.target.value.toLowerCase();
+                renderTasks();
+            });
+        }
+
+        // 設置編輯表單
+        function setupEditForm() {
+            const form = document.getElementById('edit-form');
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                
+                const id = parseInt(document.getElementById('edit-id').value);
+                const task = tasks.find(t => t.id === id);
+                
+                if (task) {
+                    task.title = document.getElementById('edit-title').value;
+                    task.description = document.getElementById('edit-desc').value;
+                    task.category = document.getElementById('edit-category').value;
+                    task.priority = document.getElementById('edit-priority').value;
+                    task.due = document.getElementById('edit-due').value;
+                    
+                    saveTasks();
+                    renderTasks();
+                    updateStats();
+                    closeEditModal();
+                    showNotification('任務已更新！');
+                }
+            });
+        }
+
+        // 渲染任務列表
+        function renderTasks() {
+            const taskList = document.getElementById('task-list');
+            let filteredTasks = tasks;
+
+            // 按標籤篩選
+            if (currentTab === 'completed') {
+                filteredTasks = tasks.filter(t => t.completed);
+            } else if (currentTab !== 'all') {
+                filteredTasks = tasks.filter(t => t.category === currentTab && !t.completed);
+            }
+
+            // 搜尋篩選
+            if (searchQuery) {
+                filteredTasks = filteredTasks.filter(t => 
+                    t.title.toLowerCase().includes(searchQuery) || 
+                    (t.description && t.description.toLowerCase().includes(searchQuery))
+                );
+            }
+
+            if (filteredTasks.length === 0) {
+                taskList.innerHTML = `
+                    <div class="empty-state">
+                        <div style="font-size: 4em; margin-bottom: 20px;">📝</div>
+                        <p>${searchQuery ? '找不到符合的任務' : '暫無任務，開始添加吧！'}</p>
+                    </div>
+                `;
+                return;
+            }
+
+            taskList.innerHTML = filteredTasks.map(task => `
+                <div class="task-item ${task.completed ? 'completed' : ''} priority-${task.priority}">
+                    <div class="task-header">
+                        <div class="task-title">${escapeHtml(task.title)}</div>
+                        <div class="task-actions">
+                            ${!task.completed ? `
+                                <button class="task-btn btn-complete" onclick="toggleComplete(${task.id})">✓</button>
+                            ` : ''}
+                            <button class="task-btn btn-edit" onclick="editTask(${task.id})">✎</button>
+                            <button class="task-btn btn-delete" onclick="deleteTask(${task.id})">✕</button>
+                        </div>
+                    </div>
+                    ${task.description ? `<div style="color: #666; margin: 8px 0; font-size: 0.9em;">${escapeHtml(task.description)}</div>` : ''}
+                    
+                    <!-- 子任務 -->
+                    <div class="subtasks">
+                        ${(task.subtasks || []).map((st, idx) => `
+                            <div class="subtask-item ${st.completed ? 'completed' : ''}">
+                                <input type="checkbox" ${st.completed ? 'checked' : ''} onchange="toggleSubtask(${task.id}, ${idx})">
+                                <span>${escapeHtml(st.title)}</span>
+                            </div>
+                        `).join('')}
+                        <div class="add-subtask">
+                            <input type="text" placeholder="添加子任務..." onkeypress="handleSubtaskInput(event, ${task.id})">
+                        </div>
+                    </div>
+                    
+                    <div class="task-meta">
+                        <span class="badge badge-${task.category}">${getCategoryLabel(task.category)}</span>
+                        <span>⚡ ${getPriorityLabel(task.priority)}</span>
+                        ${task.due ? `<span>📅 ${formatDate(task.due)}</span>` : ''}
+                        <span>🕒 ${formatDate(task.createdAt)}</span>
+                        ${task.subtasks && task.subtasks.length > 0 ? `<span>📋 ${task.subtasks.filter(s => s.completed).length}/${task.subtasks.length}</span>` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // 切換完成狀態
+        function toggleComplete(id) {
+            const task = tasks.find(t => t.id === id);
+            if (task) {
+                task.completed = !task.completed;
+                saveTasks();
+                renderTasks();
+                updateStats();
+            }
+        }
+
+        // 刪除任務
+        function deleteTask(id) {
+            if (confirm('確定要刪除這個任務嗎？')) {
+                tasks = tasks.filter(t => t.id !== id);
+                saveTasks();
+                renderTasks();
+                updateStats();
+                showNotification('任務已刪除');
+            }
+        }
+
+        // 編輯任務
+        function editTask(id) {
+            const task = tasks.find(t => t.id === id);
+            if (task) {
+                document.getElementById('edit-id').value = task.id;
+                document.getElementById('edit-title').value = task.title;
+                document.getElementById('edit-desc').value = task.description || '';
+                document.getElementById('edit-category').value = task.category;
+                document.getElementById('edit-priority').value = task.priority;
+                document.getElementById('edit-due').value = task.due || '';
+                document.getElementById('edit-modal').classList.add('active');
+            }
+        }
+
+        // 關閉編輯模態框
+        function closeEditModal() {
+            document.getElementById('edit-modal').classList.remove('active');
+        }
+
+        // 切換子任務狀態
+        function toggleSubtask(taskId, subtaskIdx) {
+            const task = tasks.find(t => t.id === taskId);
+            if (task && task.subtasks[subtaskIdx]) {
+                task.subtasks[subtaskIdx].completed = !task.subtasks[subtaskIdx].completed;
+                saveTasks();
+                renderTasks();
+            }
+        }
+
+        // 處理子任務輸入
+        function handleSubtaskInput(event, taskId) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                const input = event.target;
+                const title = input.value.trim();
+                
+                if (title) {
+                    const task = tasks.find(t => t.id === taskId);
+                    if (task) {
+                        if (!task.subtasks) task.subtasks = [];
+                        task.subtasks.push({
+                            title: title,
+                            completed: false
+                        });
+                        saveTasks();
+                        renderTasks();
+                        showNotification('子任務已添加！');
+                    }
+                }
+            }
+        }
+
+        // 切換深色模式
+        function toggleTheme() {
+            document.body.classList.toggle('dark-mode');
+            const isDark = document.body.classList.contains('dark-mode');
+            localStorage.setItem('gtd-theme', isDark ? 'dark' : 'light');
+            document.querySelector('.theme-toggle').textContent = isDark ? '☀️' : '🌙';
+        }
+
+        // 載入主題
+        function loadTheme() {
+            const savedTheme = localStorage.getItem('gtd-theme');
+            if (savedTheme === 'dark') {
+                document.body.classList.add('dark-mode');
+                document.querySelector('.theme-toggle').textContent = '☀️';
+            }
+        }
+
+        // 渲染統計圖表
+        function renderCharts() {
+            renderCategoryChart();
+            renderPriorityChart();
+            renderCompletionChart();
+        }
+
+        // 分類圖表
+        function renderCategoryChart() {
+            const categories = {
+                inbox: '收集箱',
+                next: '下一步',
+                waiting: '等待中',
+                project: '項目',
+                someday: '未來'
+            };
+
+            const counts = {};
+            Object.keys(categories).forEach(cat => {
+                counts[cat] = tasks.filter(t => t.category === cat && !t.completed).length;
+            });
+
+            const maxCount = Math.max(...Object.values(counts), 1);
+            const chart = document.getElementById('category-chart');
+
+            chart.innerHTML = Object.entries(categories).map(([key, label]) => `
+                <div class="bar-item">
+                    <div class="bar-label">${label}</div>
+                    <div class="bar-wrapper">
+                        <div class="bar-fill" style="width: ${(counts[key] / maxCount) * 100}%">${counts[key]}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // 優先級圖表
+        function renderPriorityChart() {
+            const priorities = {
+                high: '高優先',
+                medium: '中優先',
+                low: '低優先'
+            };
+
+            const counts = {};
+            Object.keys(priorities).forEach(pri => {
+                counts[pri] = tasks.filter(t => t.priority === pri && !t.completed).length;
+            });
+
+            const maxCount = Math.max(...Object.values(counts), 1);
+            const chart = document.getElementById('priority-chart');
+
+            const colors = {
+                high: '#dc3545',
+                medium: '#ffc107',
+                low: '#28a745'
+            };
+
+            chart.innerHTML = Object.entries(priorities).map(([key, label]) => `
+                <div class="bar-item">
+                    <div class="bar-label">${label}</div>
+                    <div class="bar-wrapper">
+                        <div class="bar-fill" style="width: ${(counts[key] / maxCount) * 100}%; background: ${colors[key]}">${counts[key]}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // 完成進度圖表
+        function renderCompletionChart() {
+            const total = tasks.length;
+            const completed = tasks.filter(t => t.completed).length;
+            const pending = total - completed;
+            const percentage = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+            const chart = document.getElementById('completion-chart');
+            chart.innerHTML = `
+                <svg width="150" height="150" viewBox="0 0 150 150">
+                    <circle cx="75" cy="75" r="60" fill="none" stroke="#e0e0e0" stroke-width="20"/>
+                    <circle cx="75" cy="75" r="60" fill="none" stroke="url(#gradient)" stroke-width="20"
+                            stroke-dasharray="${2 * Math.PI * 60}" 
+                            stroke-dashoffset="${2 * Math.PI * 60 * (1 - percentage / 100)}"
+                            stroke-linecap="round"
+                            transform="rotate(-90 75 75)"/>
+                    <defs>
+                        <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#667eea"/>
+                            <stop offset="100%" stop-color="#764ba2"/>
+                        </linearGradient>
+                    </defs>
+                    <text x="75" y="75" text-anchor="middle" dominant-baseline="middle" 
+                          font-size="24" font-weight="bold" fill="#667eea">${percentage}%</text>
+                </svg>
+                <div class="pie-legend">
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%)"></div>
+                        <span>已完成: ${completed}</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #e0e0e0"></div>
+                        <span>未完成: ${pending}</span>
+                    </div>
+                    <div class="legend-item">
+                        <span>總計: ${total}</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 匯入任務
+        function importTasks(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const importedTasks = JSON.parse(e.target.result);
+                    if (Array.isArray(importedTasks)) {
+                        tasks = [...tasks, ...importedTasks];
+                        saveTasks();
+                        renderTasks();
+                        updateStats();
+                        renderCharts();
+                        showNotification(`成功匯入 ${importedTasks.length} 個任務！`);
+                    } else {
+                        alert('無效的任務檔案格式！');
+                    }
+                } catch (error) {
+                    alert('匯入失敗：' + error.message);
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        // 設置鍵盤快捷鍵
+        function setupKeyboardShortcuts() {
+            document.addEventListener('keydown', (e) => {
+                // Ctrl + K: 搜尋
+                if (e.ctrlKey && e.key === 'k') {
+                    e.preventDefault();
+                    document.getElementById('search-input').focus();
+                }
+                
+                // Ctrl + N: 新增任務
+                if (e.ctrlKey && e.key === 'n') {
+                    e.preventDefault();
+                    document.getElementById('task-title').focus();
+                }
+                
+                // Ctrl + D: 深色模式
+                if (e.ctrlKey && e.key === 'd') {
+                    e.preventDefault();
+                    toggleTheme();
+                }
+                
+                // ?: 顯示快捷鍵提示
+                if (e.key === '?' && !e.ctrlKey) {
+                    const hint = document.getElementById('shortcuts-hint');
+                    hint.classList.toggle('active');
+                    setTimeout(() => hint.classList.remove('active'), 5000);
+                }
+                
+                // Escape: 關閉模態框
+                if (e.key === 'Escape') {
+                    closeEditModal();
+                }
+            });
+        }
+
+        // 檢查提醒
+        function checkReminders() {
+            const now = new Date();
+            tasks.forEach(task => {
+                if (task.due && !task.completed) {
+                    const dueDate = new Date(task.due);
+                    const timeDiff = dueDate - now;
+                    
+                    // 如果截止時間在 30 分鐘內且尚未提醒
+                    if (timeDiff > 0 && timeDiff <= 30 * 60 * 1000 && !task.reminded) {
+                        showNotification(`⏰ 提醒: "${task.title}" 即將到期！`);
+                        task.reminded = true;
+                        saveTasks();
+                        
+                        // 發送瀏覽器通知
+                        if ('Notification' in window && Notification.permission === 'granted') {
+                            new Notification('GTD 任務提醒', {
+                                body: `"${task.title}" 即將到期！`,
+                                icon: '📅'
+                            });
+                        }
+                    }
+                }
+            });
+        }
+
+        // 請求通知權限
+        if ('Notification' in window && Notification.permission === 'default') {
+            Notification.requestPermission();
+        }
+
+        // PWA 安裝功能
+        let deferredPrompt;
+        const installBtn = document.getElementById('install-btn');
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            installBtn.hidden = false;
+        });
+
+        async function installPWA() {
+            if (!deferredPrompt) {
+                showNotification('應用已安裝或使用「添加到主畫面」功能');
+                return;
+            }
+
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
+            
+            if (outcome === 'accepted') {
+                console.log('用戶安裝了應用');
+                showNotification('安裝成功！');
+            } else {
+                console.log('用戶取消了安裝');
+            }
+            
+            deferredPrompt = null;
+            installBtn.hidden = true;
+        }
+
+        window.addEventListener('appinstalled', () => {
+            installBtn.hidden = true;
+            deferredPrompt = null;
+            showNotification('GTD 任務管理系統已成功安裝！');
+        });
+
+        // 註冊 Service Worker
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then((registration) => {
+                        console.log('SW registered:', registration);
+                    })
+                    .catch((error) => {
+                        console.log('SW registration failed:', error);
+                    });
+            });
+        }
+
+        // 離線檢測
+        function updateOnlineStatus() {
+            if (navigator.onLine) {
+                showNotification('🌐 已在線');
+            } else {
+                showNotification('📴 離線模式（數據仍可訪問）');
+            }
+        }
+
+        window.addEventListener('online', updateOnlineStatus);
+        window.addEventListener('offline', updateOnlineStatus);
+
+        // 更新統計
+        function updateStats() {
+            document.getElementById('inbox-count').textContent = 
+                tasks.filter(t => t.category === 'inbox' && !t.completed).length;
+            document.getElementById('next-count').textContent = 
+                tasks.filter(t => t.category === 'next' && !t.completed).length;
+            document.getElementById('completed-count').textContent = 
+                tasks.filter(t => t.completed).length;
+            document.getElementById('waiting-count').textContent = 
+                tasks.filter(t => t.category === 'waiting' && !t.completed).length;
+            
+            // 更新圖表
+            renderCharts();
+        }
+
+        // 保存任務到本地存儲
+        function saveTasks() {
+            localStorage.setItem('gtd-tasks', JSON.stringify(tasks));
+        }
+
+        // 清空收集箱
+        function clearInbox() {
+            const inboxTasks = tasks.filter(t => t.category === 'inbox' && !t.completed);
+            if (inboxTasks.length === 0) {
+                showNotification('收集箱已經是空的！');
+                return;
+            }
+            
+            if (confirm(`確定要將 ${inboxTasks.length} 個收集箱任務移至下一步行動？`)) {
+                inboxTasks.forEach(task => {
+                    task.category = 'next';
+                });
+                saveTasks();
+                renderTasks();
+                updateStats();
+                showNotification('收集箱已清空！');
+            }
+        }
+
+        // 每週回顧
+        function reviewTasks() {
+            const activeTasks = tasks.filter(t => !t.completed);
+            if (activeTasks.length === 0) {
+                showNotification('沒有需要回顧的任務！');
+                return;
+            }
+            
+            let message = `📊 任務回顧報告\n\n`;
+            message += `總任務數: ${activeTasks.length}\n`;
+            message += `收集箱: ${tasks.filter(t => t.category === 'inbox' && !t.completed).length}\n`;
+            message += `下一步行動: ${tasks.filter(t => t.category === 'next' && !t.completed).length}\n`;
+            message += `等待他人: ${tasks.filter(t => t.category === 'waiting' && !t.completed).length}\n`;
+            message += `已完成: ${tasks.filter(t => t.completed).length}\n`;
+            
+            alert(message);
+        }
+
+        // 匯出任務
+        function exportTasks() {
+            const data = JSON.stringify(tasks, null, 2);
+            const blob = new Blob([data], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `gtd-tasks-${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showNotification('任務已匯出！');
+        }
+
+        // 清除已完成
+        function clearCompleted() {
+            const completedTasks = tasks.filter(t => t.completed);
+            if (completedTasks.length === 0) {
+                showNotification('沒有已完成的任務！');
+                return;
+            }
+            
+            if (confirm(`確定要刪除 ${completedTasks.length} 個已完成任務？`)) {
+                tasks = tasks.filter(t => !t.completed);
+                saveTasks();
+                renderTasks();
+                updateStats();
+                showNotification('已完成任務已清除！');
+            }
+        }
+
+        // 輔助函數
+        function getCategoryLabel(category) {
+            const labels = {
+                inbox: '收集箱',
+                next: '下一步',
+                waiting: '等待中',
+                project: '項目',
+                someday: '未來'
+            };
+            return labels[category] || category;
+        }
+
+        function getPriorityLabel(priority) {
+            const labels = {
+                high: '高優先',
+                medium: '中優先',
+                low: '低優先'
+            };
+            return labels[priority] || priority;
+        }
+
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return date.toLocaleDateString('zh-TW', { 
+                month: 'short', 
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function showNotification(message) {
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                color: white;
+                padding: 15px 25px;
+                border-radius: 8px;
+                box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+                z-index: 1000;
+                animation: slideIn 0.3s ease;
+            `;
+            notification.textContent = message;
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.style.animation = 'slideOut 0.3s ease';
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+
+        // 添加動畫樣式
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideIn {
+                from { transform: translateX(400px); opacity: 0; }
+                to { transform: translateX(0); opacity: 1; }
+            }
+            @keyframes slideOut {
+                from { transform: translateX(0); opacity: 1; }
+                to { transform: translateX(400px); opacity: 0; }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{
+  "name": "GTD 任務管理系統 - 第二大腦",
+  "short_name": "GTD任務",
+  "description": "基於 GTD 理念的任務管理系統，清空大腦，建立可靠的第二大腦",
+  "start_url": "./gtd-task-manager.html",
+  "display": "standalone",
+  "background_color": "#667eea",
+  "theme_color": "#667eea",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["productivity", "utilities"],
+  "lang": "zh-TW"
+}
