@@ -1053,6 +1053,88 @@
             font-size: 0.9em;
             opacity: 0.9;
         }
+
+        /* 雲端同步 */
+        .sync-section {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 20px;
+        }
+
+        .sync-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .sync-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9em;
+        }
+
+        .sync-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #28a745;
+        }
+
+        .sync-indicator.syncing {
+            background: #ffc107;
+            animation: pulse 1s infinite;
+        }
+
+        .sync-indicator.error {
+            background: #dc3545;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .sync-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .sync-btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .sync-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .sync-btn.primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .sync-btn.secondary {
+            background: #f8f9fa;
+            color: #333;
+        }
+
+        body.dark-mode .sync-section {
+            background: #2d2d44;
+        }
+
+        body.dark-mode .sync-btn.secondary {
+            background: #363654;
+            color: #e0e0e0;
+        }
     </style>
 </head>
 <body>
@@ -1063,7 +1145,33 @@
         <header>
             <h1>🧠 GTD 任務管理系統</h1>
             <p>清空大腦，建立可靠的第二大腦</p>
+            <div style="margin-top: 15px;">
+                <button class="btn" onclick="toggleSyncPanel()" style="background: #667eea;">☁️ 雲端同步</button>
+            </div>
         </header>
+
+        <!-- 雲端同步面板 -->
+        <div class="sync-section" id="sync-panel" style="display: none;">
+            <div class="sync-header">
+                <h3>☁️ 雲端同步</h3>
+                <div class="sync-status">
+                    <div class="sync-indicator" id="sync-indicator"></div>
+                    <span id="sync-status-text">未連接</span>
+                </div>
+            </div>
+            <div id="sync-user-info" style="margin-bottom: 15px; padding: 10px; background: #f8f9fa; border-radius: 8px; display: none;">
+                <strong>用戶 ID：</strong><span id="sync-user-id"></span>
+            </div>
+            <div class="sync-buttons">
+                <button class="sync-btn primary" onclick="initSync()">🔗 連接雲端</button>
+                <button class="sync-btn secondary" onclick="syncToCloud()">⬆️ 上傳到雲端</button>
+                <button class="sync-btn secondary" onclick="syncFromCloud()">⬇️ 從雲端下載</button>
+                <button class="sync-btn secondary" onclick="toggleSyncPanel()">✕ 關閉</button>
+            </div>
+            <p style="margin-top: 15px; font-size: 0.85em; color: #666;">
+                💡 提示：首次使用需要 Firebase 配置。請查看 FIREBASE-SETUP.md
+            </p>
+        </div>
 
         <div class="stats">
             <div class="stat-card">
@@ -1288,6 +1396,12 @@
         // 每日目標
         let dailyGoals = JSON.parse(localStorage.getItem('daily-goals') || '[]');
         let goalsDate = localStorage.getItem('goals-date') || new Date().toDateString();
+        
+        // 雲端同步
+        let firebaseConfig = null; // 需要用戶自行配置
+        let db = null;
+        let currentUserId = localStorage.getItem('gtd-user-id') || '';
+        let isSyncEnabled = false;
 
         // 初始化
         document.addEventListener('DOMContentLoaded', () => {
@@ -2103,6 +2217,130 @@
         function saveGoals() {
             localStorage.setItem('daily-goals', JSON.stringify(dailyGoals));
             localStorage.setItem('goals-date', goalsDate);
+        }
+
+        // 雲端同步功能
+        function toggleSyncPanel() {
+            const panel = document.getElementById('sync-panel');
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        }
+
+        function updateSyncStatus(status, text) {
+            const indicator = document.getElementById('sync-indicator');
+            const statusText = document.getElementById('sync-status-text');
+            
+            indicator.className = 'sync-indicator';
+            if (status === 'syncing') indicator.classList.add('syncing');
+            if (status === 'error') indicator.classList.add('error');
+            
+            statusText.textContent = text;
+        }
+
+        async function initSync() {
+            if (!currentUserId) {
+                currentUserId = prompt('請輸入用戶 ID（用於雲端同步）：');
+                if (!currentUserId) return;
+                localStorage.setItem('gtd-user-id', currentUserId);
+            }
+
+            // 檢查 Firebase 配置
+            if (!firebaseConfig) {
+                alert('請先配置 Firebase！\n\n請查看 FIREBASE-SETUP.md 文件了解如何設置。');
+                return;
+            }
+
+            updateSyncStatus('syncing', '連接中...');
+
+            try {
+                // 初始化 Firebase
+                if (!firebase.apps.length) {
+                    firebase.initializeApp(firebaseConfig);
+                }
+                db = firebase.firestore();
+                
+                isSyncEnabled = true;
+                updateSyncStatus('connected', '已連接');
+                
+                document.getElementById('sync-user-info').style.display = 'block';
+                document.getElementById('sync-user-id').textContent = currentUserId;
+                
+                showNotification('雲端連接成功！');
+                
+                // 自動同步
+                await syncToCloud();
+            } catch (error) {
+                console.error('Firebase 初始化失敗:', error);
+                updateSyncStatus('error', '連接失敗');
+                alert('連接失敗，請檢查 Firebase 配置');
+            }
+        }
+
+        async function syncToCloud() {
+            if (!isSyncEnabled || !db) {
+                alert('請先連接雲端！');
+                return;
+            }
+
+            updateSyncStatus('syncing', '上傳中...');
+
+            try {
+                const userData = {
+                    tasks: tasks,
+                    dailyGoals: dailyGoals,
+                    goalsDate: goalsDate,
+                    lastUpdated: new Date().toISOString()
+                };
+
+                await db.collection('users').doc(currentUserId).set(userData);
+                
+                updateSyncStatus('connected', '已同步');
+                showNotification('數據已上傳到雲端！');
+            } catch (error) {
+                console.error('上傳失敗:', error);
+                updateSyncStatus('error', '上傳失敗');
+                alert('上傳失敗：' + error.message);
+            }
+        }
+
+        async function syncFromCloud() {
+            if (!isSyncEnabled || !db) {
+                alert('請先連接雲端！');
+                return;
+            }
+
+            updateSyncStatus('syncing', '下載中...');
+
+            try {
+                const doc = await db.collection('users').doc(currentUserId).get();
+                
+                if (doc.exists) {
+                    const data = doc.data();
+                    
+                    if (confirm('這將覆蓋本地數據，確定要繼續嗎？')) {
+                        tasks = data.tasks || [];
+                        dailyGoals = data.dailyGoals || [];
+                        goalsDate = data.goalsDate || new Date().toDateString();
+                        
+                        localStorage.setItem('gtd-tasks', JSON.stringify(tasks));
+                        localStorage.setItem('daily-goals', JSON.stringify(dailyGoals));
+                        localStorage.setItem('goals-date', goalsDate);
+                        
+                        renderTasks();
+                        updateStats();
+                        renderGoals();
+                        
+                        updateSyncStatus('connected', '已同步');
+                        showNotification('數據已從雲端下載！');
+                    }
+                } else {
+                    updateSyncStatus('connected', '雲端無數據');
+                    alert('雲端沒有找到數據');
+                }
+            } catch (error) {
+                console.error('下載失敗:', error);
+                updateSyncStatus('error', '下載失敗');
+                alert('下載失敗：' + error.message);
+            }
         }
 
         // 更新統計
