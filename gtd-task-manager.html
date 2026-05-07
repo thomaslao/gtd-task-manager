@@ -816,6 +816,85 @@
         .calendar-task-dot.low {
             background: #28a745;
         }
+
+        /* 標籤系統 */
+        .tags-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 8px;
+        }
+
+        .tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .tag:hover {
+            transform: scale(1.05);
+        }
+
+        .tag-color {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .tag-input-container {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .tag-input {
+            flex: 1;
+            padding: 8px 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 0.9em;
+        }
+
+        body.dark-mode .tag-input {
+            background: #363654;
+            border-color: #4a4a6a;
+            color: #e0e0e0;
+        }
+
+        .tag-add-btn {
+            padding: 8px 16px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .tag-filter {
+            display: inline-block;
+            padding: 5px 12px;
+            margin: 3px;
+            border-radius: 15px;
+            font-size: 0.85em;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 2px solid transparent;
+        }
+
+        .tag-filter.active {
+            border-color: #333;
+            transform: scale(1.1);
+        }
+
+        body.dark-mode .tag-filter.active {
+            border-color: #e0e0e0;
+        }
     </style>
 </head>
 <body>
@@ -918,6 +997,14 @@
                         <input type="datetime-local" id="task-due">
                     </div>
                     
+                    <div class="input-group">
+                        <label>標籤</label>
+                        <div class="tags-container" id="task-tags"></div>
+                        <div class="tag-input-container">
+                            <input type="text" class="tag-input" id="tag-input" placeholder="輸入標籤名稱，按 Enter 添加">
+                        </div>
+                    </div>
+                    
                     <button type="submit" class="btn">✨ 添加任務</button>
                 </form>
             </div>
@@ -928,6 +1015,8 @@
                 <div class="search-bar">
                     <input type="text" id="search-input" placeholder="🔍 搜尋任務...">
                 </div>
+                
+                <div id="tag-filters" style="margin-bottom: 15px;"></div>
                 
                 <div class="tabs">
                     <button class="tab active" data-tab="all">全部</button>
@@ -1015,6 +1104,9 @@
         let tasks = JSON.parse(localStorage.getItem('gtd-tasks')) || [];
         let currentTab = 'all';
         let searchQuery = '';
+        let currentTagFilter = '';
+        let currentTags = [];
+        const tagColors = ['#667eea', '#764ba2', '#f093fb', '#4facfe', '#43e97b', '#fa709a', '#fee140', '#30cfd0', '#a8edea', '#ff9a9e'];
 
         // 初始化
         document.addEventListener('DOMContentLoaded', () => {
@@ -1028,6 +1120,8 @@
             loadTheme();
             setupKeyboardShortcuts();
             checkReminders();
+            setupTagInput();
+            renderTagFilters();
             setInterval(checkReminders, 60000); // 每分鐘檢查提醒
         });
 
@@ -1059,6 +1153,7 @@
                     due: document.getElementById('task-due').value,
                     completed: false,
                     subtasks: [],
+                    tags: [...currentTags],
                     createdAt: new Date().toISOString()
                 };
 
@@ -1067,6 +1162,8 @@
                 renderTasks();
                 updateStats();
                 form.reset();
+                currentTags = [];
+                renderTaskTags();
                 
                 // 顯示成功提示
                 showNotification('任務已添加！');
@@ -1080,6 +1177,82 @@
                 searchQuery = e.target.value.toLowerCase();
                 renderTasks();
             });
+        }
+
+        // 設置標籤輸入
+        function setupTagInput() {
+            const input = document.getElementById('tag-input');
+            input.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter' && input.value.trim()) {
+                    e.preventDefault();
+                    addTag(input.value.trim());
+                    input.value = '';
+                }
+            });
+        }
+
+        function addTag(tagName) {
+            if (!currentTags.find(t => t.name === tagName)) {
+                const color = tagColors[currentTags.length % tagColors.length];
+                currentTags.push({ name: tagName, color: color });
+                renderTaskTags();
+            }
+        }
+
+        function removeTag(index) {
+            currentTags.splice(index, 1);
+            renderTaskTags();
+        }
+
+        function renderTaskTags() {
+            const container = document.getElementById('task-tags');
+            container.innerHTML = currentTags.map((tag, index) => `
+                <span class="tag" style="background: ${tag.color}20; color: ${tag.color}; border: 1px solid ${tag.color}">
+                    <span class="tag-color" style="background: ${tag.color}"></span>
+                    ${tag.name}
+                    <span style="cursor: pointer; margin-left: 5px;" onclick="removeTag(${index})">×</span>
+                </span>
+            `).join('');
+        }
+
+        function renderTagFilters() {
+            // 收集所有標籤
+            const allTags = {};
+            tasks.forEach(task => {
+                if (task.tags) {
+                    task.tags.forEach(tag => {
+                        allTags[tag.name] = tag.color;
+                    });
+                }
+            });
+
+            const container = document.getElementById('tag-filters');
+            if (Object.keys(allTags).length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+
+            container.innerHTML = '<div style="font-size: 0.85em; color: #666; margin-bottom: 5px;">🏷️ 標籤篩選：</div>' +
+                Object.entries(allTags).map(([name, color]) => `
+                    <span class="tag-filter ${currentTagFilter === name ? 'active' : ''}" 
+                          style="background: ${color}20; color: ${color}; border-color: ${color}"
+                          onclick="filterByTag('${name}')">
+                        ${name}
+                    </span>
+                `).join('') +
+                (currentTagFilter ? `<span class="tag-filter active" style="background: #ff6b6b20; color: #ff6b6b;" onclick="clearTagFilter()">清除 ✕</span>` : '');
+        }
+
+        function filterByTag(tagName) {
+            currentTagFilter = currentTagFilter === tagName ? '' : tagName;
+            renderTagFilters();
+            renderTasks();
+        }
+
+        function clearTagFilter() {
+            currentTagFilter = '';
+            renderTagFilters();
+            renderTasks();
         }
 
         // 設置編輯表單
@@ -1127,6 +1300,13 @@
                 );
             }
 
+            // 標籤篩選
+            if (currentTagFilter) {
+                filteredTasks = filteredTasks.filter(t => 
+                    t.tags && t.tags.some(tag => tag.name === currentTagFilter)
+                );
+            }
+
             if (filteredTasks.length === 0) {
                 taskList.innerHTML = `
                     <div class="empty-state">
@@ -1171,6 +1351,16 @@
                         <span>🕒 ${formatDate(task.createdAt)}</span>
                         ${task.subtasks && task.subtasks.length > 0 ? `<span>📋 ${task.subtasks.filter(s => s.completed).length}/${task.subtasks.length}</span>` : ''}
                     </div>
+                    ${task.tags && task.tags.length > 0 ? `
+                        <div class="tags-container" style="margin-top: 8px;">
+                            ${task.tags.map(tag => `
+                                <span class="tag" style="background: ${tag.color}20; color: ${tag.color}; border: 1px solid ${tag.color}; cursor: default;">
+                                    <span class="tag-color" style="background: ${tag.color}"></span>
+                                    ${tag.name}
+                                </span>
+                            `).join('')}
+                        </div>
+                    ` : ''}
                 </div>
             `).join('');
         }
