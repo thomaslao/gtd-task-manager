@@ -1,5 +1,5 @@
 // GTD 任務管理系統 - Service Worker
-const CACHE_NAME = 'gtd-task-manager-v1';
+const CACHE_NAME = 'gtd-task-manager-v2';
 const ASSETS_TO_CACHE = [
   './gtd-task-manager.html',
   './manifest.json'
@@ -32,6 +32,25 @@ self.addEventListener('activate', (event) => {
 
 // 攔截請求
 self.addEventListener('fetch', (event) => {
+  if (event.request.destination === 'document') {
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const responseToCache = response.clone();
+            caches.open(CACHE_NAME)
+              .then((cache) => cache.put(event.request, responseToCache));
+          }
+
+          return response;
+        })
+        .catch(() => caches.match(event.request).then((response) => {
+          return response || caches.match('./gtd-task-manager.html');
+        }))
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request)
       .then((response) => {
