@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
@@ -11,6 +11,7 @@
     <link rel="manifest" href="./manifest.json">
     <link rel="apple-touch-icon" href="./icon-192.png">
     <title>GTD 任務管理系統 - 第二大腦</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
         * {
             margin: 0;
@@ -1162,6 +1163,14 @@
             <div id="sync-user-info" style="margin-bottom: 15px; padding: 10px; background: #f8f9fa; border-radius: 8px; display: none;">
                 <strong>用戶 ID：</strong><span id="sync-user-id"></span>
             </div>
+            <div class="input-group">
+                <label for="supabase-url">Supabase Project URL</label>
+                <input type="text" id="supabase-url" placeholder="https://your-project.supabase.co">
+            </div>
+            <div class="input-group">
+                <label for="supabase-anon-key">Supabase anon key</label>
+                <input type="password" id="supabase-anon-key" placeholder="eyJhbGciOi...">
+            </div>
             <div class="sync-buttons">
                 <button class="sync-btn primary" onclick="initSync()">🔗 連接雲端</button>
                 <button class="sync-btn secondary" onclick="syncToCloud()">⬆️ 上傳到雲端</button>
@@ -1169,7 +1178,7 @@
                 <button class="sync-btn secondary" onclick="toggleSyncPanel()">✕ 關閉</button>
             </div>
             <p style="margin-top: 15px; font-size: 0.85em; color: #666;">
-                💡 提示：首次使用需要 Firebase 配置。請查看 FIREBASE-SETUP.md
+                💡 提示：請在 Supabase 建立 gtd_sync 表，並填入 Project URL 與 anon key。
             </p>
         </div>
 
@@ -1256,7 +1265,23 @@
                         <label for="task-desc">詳細描述</label>
                         <textarea id="task-desc" placeholder="添加更多細節..."></textarea>
                     </div>
-                    
+
+                    <div class="input-group">
+                        <label for="task-reference">&#21443;&#32771;&#36899;&#32080;</label>
+                        <input type="text" id="task-reference" placeholder="https://example.com">
+                    </div>
+
+                    <div class="input-group">
+                        <label for="task-scope">&#23560;&#38917;&#20998;&#39006;</label>
+                        <select id="task-scope">
+                            <option value="personal">&#20491;&#20154;</option>
+                            <option value="school">&#23416;&#26657;</option>
+                            <option value="family">&#23478;&#24237;</option>
+                            <option value="work">&#24037;&#20316;</option>
+                            <option value="other">&#20854;&#20182;</option>
+                        </select>
+                    </div>
+
                     <div class="input-group">
                         <label for="task-category">分類</label>
                         <select id="task-category">
@@ -1355,6 +1380,20 @@
                     <textarea id="edit-desc"></textarea>
                 </div>
                 <div class="input-group">
+                    <label for="edit-reference">&#21443;&#32771;&#36899;&#32080;</label>
+                    <input type="text" id="edit-reference" placeholder="https://example.com">
+                </div>
+                <div class="input-group">
+                    <label for="edit-scope">&#23560;&#38917;&#20998;&#39006;</label>
+                    <select id="edit-scope">
+                        <option value="personal">&#20491;&#20154;</option>
+                        <option value="school">&#23416;&#26657;</option>
+                        <option value="family">&#23478;&#24237;</option>
+                        <option value="work">&#24037;&#20316;</option>
+                        <option value="other">&#20854;&#20182;</option>
+                    </select>
+                </div>
+                <div class="input-group">
                     <label for="edit-category">分類</label>
                     <select id="edit-category">
                         <option value="inbox">收集箱</option>
@@ -1386,7 +1425,7 @@
 
     <script>
         // 任務管理系統
-        let tasks = JSON.parse(localStorage.getItem('gtd-tasks')) || [];
+        let tasks = [];
         let currentTab = 'all';
         let searchQuery = '';
         let currentTagFilter = '';
@@ -1394,12 +1433,11 @@
         const tagColors = ['#667eea', '#764ba2', '#f093fb', '#4facfe', '#43e97b', '#fa709a', '#fee140', '#30cfd0', '#a8edea', '#ff9a9e'];
         
         // 每日目標
-        let dailyGoals = JSON.parse(localStorage.getItem('daily-goals') || '[]');
-        let goalsDate = localStorage.getItem('goals-date') || new Date().toDateString();
+        let dailyGoals = [];
+        let goalsDate = new Date().toDateString();
         
         // 雲端同步
-        let firebaseConfig = null; // 需要用戶自行配置
-        let db = null;
+        let supabaseClient = null;
         let currentUserId = localStorage.getItem('gtd-user-id') || '';
         let isSyncEnabled = false;
 
@@ -1418,6 +1456,7 @@
             setupTagInput();
             renderTagFilters();
             initDailyGoals();
+            autoInitSync();
             setInterval(checkReminders, 60000); // 每分鐘檢查提醒
         });
 
@@ -1439,11 +1478,15 @@
             const form = document.getElementById('task-form');
             form.addEventListener('submit', (e) => {
                 e.preventDefault();
+
+                if (!requireCloudSync('任務')) return;
                 
                 const task = {
                     id: Date.now(),
                     title: document.getElementById('task-title').value,
                     description: document.getElementById('task-desc').value,
+                    referenceUrl: document.getElementById('task-reference').value.trim(),
+                    scope: document.getElementById('task-scope').value,
                     category: document.getElementById('task-category').value,
                     priority: document.getElementById('task-priority').value,
                     due: document.getElementById('task-due').value,
@@ -1556,6 +1599,8 @@
             const form = document.getElementById('edit-form');
             form.addEventListener('submit', (e) => {
                 e.preventDefault();
+
+                if (!requireCloudSync('任務')) return;
                 
                 const id = parseInt(document.getElementById('edit-id').value);
                 const task = tasks.find(t => t.id === id);
@@ -1563,6 +1608,8 @@
                 if (task) {
                     task.title = document.getElementById('edit-title').value;
                     task.description = document.getElementById('edit-desc').value;
+                    task.referenceUrl = document.getElementById('edit-reference').value.trim();
+                    task.scope = document.getElementById('edit-scope').value;
                     task.category = document.getElementById('edit-category').value;
                     task.priority = document.getElementById('edit-priority').value;
                     task.due = document.getElementById('edit-due').value;
@@ -1592,7 +1639,9 @@
             if (searchQuery) {
                 filteredTasks = filteredTasks.filter(t => 
                     t.title.toLowerCase().includes(searchQuery) || 
-                    (t.description && t.description.toLowerCase().includes(searchQuery))
+                    (t.description && t.description.toLowerCase().includes(searchQuery)) ||
+                    (t.referenceUrl && t.referenceUrl.toLowerCase().includes(searchQuery)) ||
+                    (t.scope && getScopeLabel(t.scope).toLowerCase().includes(searchQuery))
                 );
             }
 
@@ -1626,6 +1675,7 @@
                         </div>
                     </div>
                     ${task.description ? `<div style="color: #666; margin: 8px 0; font-size: 0.9em;">${escapeHtml(task.description)}</div>` : ''}
+                    ${task.referenceUrl ? `<div style="margin: 8px 0; font-size: 0.9em;"><a href="${escapeHtml(normalizeUrl(task.referenceUrl))}" target="_blank" rel="noopener noreferrer">&#21443;&#32771;&#36899;&#32080;</a></div>` : ''}
                     
                     <!-- 子任務 -->
                     <div class="subtasks">
@@ -1642,6 +1692,7 @@
                     
                     <div class="task-meta">
                         <span class="badge badge-${task.category}">${getCategoryLabel(task.category)}</span>
+                        <span>&#23560;&#38917;&#65306;${getScopeLabel(task.scope)}</span>
                         <span>⚡ ${getPriorityLabel(task.priority)}</span>
                         ${task.due ? `<span>📅 ${formatDate(task.due)}</span>` : ''}
                         <span>🕒 ${formatDate(task.createdAt)}</span>
@@ -1663,6 +1714,7 @@
 
         // 切換完成狀態
         function toggleComplete(id) {
+            if (!requireCloudSync('任務')) return;
             const task = tasks.find(t => t.id === id);
             if (task) {
                 task.completed = !task.completed;
@@ -1674,6 +1726,7 @@
 
         // 刪除任務
         function deleteTask(id) {
+            if (!requireCloudSync('任務')) return;
             if (confirm('確定要刪除這個任務嗎？')) {
                 tasks = tasks.filter(t => t.id !== id);
                 saveTasks();
@@ -1690,6 +1743,8 @@
                 document.getElementById('edit-id').value = task.id;
                 document.getElementById('edit-title').value = task.title;
                 document.getElementById('edit-desc').value = task.description || '';
+                document.getElementById('edit-reference').value = task.referenceUrl || '';
+                document.getElementById('edit-scope').value = task.scope || 'personal';
                 document.getElementById('edit-category').value = task.category;
                 document.getElementById('edit-priority').value = task.priority;
                 document.getElementById('edit-due').value = task.due || '';
@@ -1704,6 +1759,7 @@
 
         // 切換子任務狀態
         function toggleSubtask(taskId, subtaskIdx) {
+            if (!requireCloudSync('任務')) return;
             const task = tasks.find(t => t.id === taskId);
             if (task && task.subtasks[subtaskIdx]) {
                 task.subtasks[subtaskIdx].completed = !task.subtasks[subtaskIdx].completed;
@@ -1720,6 +1776,7 @@
                 const title = input.value.trim();
                 
                 if (title) {
+                    if (!requireCloudSync('任務')) return;
                     const task = tasks.find(t => t.id === taskId);
                     if (task) {
                         if (!task.subtasks) task.subtasks = [];
@@ -1862,6 +1919,11 @@
 
         // 匯入任務
         function importTasks(event) {
+            if (!requireCloudSync('任務')) {
+                event.target.value = '';
+                return;
+            }
+
             const file = event.target.files[0];
             if (!file) return;
 
@@ -2134,8 +2196,7 @@
             if (goalsDate !== today) {
                 dailyGoals = [];
                 goalsDate = today;
-                localStorage.setItem('goals-date', goalsDate);
-                localStorage.setItem('daily-goals', '[]');
+                saveGoals();
             }
             
             renderGoals();
@@ -2176,6 +2237,8 @@
             const text = input.value.trim();
             
             if (text) {
+                if (!requireCloudSync('目標')) return;
+
                 dailyGoals.push({
                     text: text,
                     completed: false,
@@ -2190,6 +2253,7 @@
         }
 
         function toggleGoal(index) {
+            if (!requireCloudSync('目標')) return;
             dailyGoals[index].completed = !dailyGoals[index].completed;
             saveGoals();
             renderGoals();
@@ -2200,6 +2264,7 @@
         }
 
         function deleteGoal(index) {
+            if (!requireCloudSync('目標')) return;
             dailyGoals.splice(index, 1);
             saveGoals();
             renderGoals();
@@ -2215,14 +2280,20 @@
         }
 
         function saveGoals() {
-            localStorage.setItem('daily-goals', JSON.stringify(dailyGoals));
-            localStorage.setItem('goals-date', goalsDate);
+            if (isSyncEnabled) {
+                syncToCloud({ silent: true });
+            }
         }
 
         // 雲端同步功能
         function toggleSyncPanel() {
             const panel = document.getElementById('sync-panel');
             panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+
+            if (panel.style.display === 'block') {
+                document.getElementById('supabase-url').value = localStorage.getItem('supabase-url') || '';
+                document.getElementById('supabase-anon-key').value = localStorage.getItem('supabase-anon-key') || '';
+            }
         }
 
         function updateSyncStatus(status, text) {
@@ -2236,6 +2307,52 @@
             statusText.textContent = text;
         }
 
+        function requireCloudSync(resourceName = '資料') {
+            if (isSyncEnabled) return true;
+            alert(`請先連接 Supabase。現在設定為只使用雲端資料，不保存本地${resourceName}。`);
+            toggleSyncPanel();
+            return false;
+        }
+
+        async function autoInitSync() {
+            const supabaseUrl = localStorage.getItem('supabase-url') || '';
+            const supabaseAnonKey = localStorage.getItem('supabase-anon-key') || '';
+
+            document.getElementById('supabase-url').value = supabaseUrl;
+            document.getElementById('supabase-anon-key').value = supabaseAnonKey;
+
+            if (!currentUserId || !supabaseUrl || !supabaseAnonKey) {
+                return;
+            }
+
+            if (!window.supabase) {
+                setTimeout(autoInitSync, 500);
+                return;
+            }
+
+            updateSyncStatus('syncing', '自動連接中...');
+
+            try {
+                supabaseClient = window.supabase.createClient(supabaseUrl, supabaseAnonKey);
+                const { error } = await supabaseClient
+                    .from('gtd_sync')
+                    .select('user_id')
+                    .eq('user_id', currentUserId)
+                    .maybeSingle();
+
+                if (error) throw error;
+
+                isSyncEnabled = true;
+                updateSyncStatus('connected', '已自動連接');
+                document.getElementById('sync-user-info').style.display = 'block';
+                document.getElementById('sync-user-id').textContent = currentUserId;
+                await loadFromCloud({ silent: true });
+            } catch (error) {
+                console.error('Supabase 自動連接失敗:', error);
+                updateSyncStatus('error', '自動連接失敗');
+            }
+        }
+
         async function initSync() {
             if (!currentUserId) {
                 currentUserId = prompt('請輸入用戶 ID（用於雲端同步）：');
@@ -2243,20 +2360,33 @@
                 localStorage.setItem('gtd-user-id', currentUserId);
             }
 
-            // 檢查 Firebase 配置
-            if (!firebaseConfig) {
-                alert('請先配置 Firebase！\n\n請查看 FIREBASE-SETUP.md 文件了解如何設置。');
+            const supabaseUrl = document.getElementById('supabase-url').value.trim();
+            const supabaseAnonKey = document.getElementById('supabase-anon-key').value.trim();
+
+            if (!supabaseUrl || !supabaseAnonKey) {
+                alert('請先填入 Supabase Project URL 和 anon key。');
+                return;
+            }
+
+            if (!window.supabase) {
+                alert('Supabase SDK 未載入，請確認網路連線後再試。');
                 return;
             }
 
             updateSyncStatus('syncing', '連接中...');
 
             try {
-                // 初始化 Firebase
-                if (!firebase.apps.length) {
-                    firebase.initializeApp(firebaseConfig);
-                }
-                db = firebase.firestore();
+                supabaseClient = window.supabase.createClient(supabaseUrl, supabaseAnonKey);
+                const { error } = await supabaseClient
+                    .from('gtd_sync')
+                    .select('user_id')
+                    .eq('user_id', currentUserId)
+                    .maybeSingle();
+
+                if (error) throw error;
+
+                localStorage.setItem('supabase-url', supabaseUrl);
+                localStorage.setItem('supabase-anon-key', supabaseAnonKey);
                 
                 isSyncEnabled = true;
                 updateSyncStatus('connected', '已連接');
@@ -2264,24 +2394,23 @@
                 document.getElementById('sync-user-info').style.display = 'block';
                 document.getElementById('sync-user-id').textContent = currentUserId;
                 
+                await loadFromCloud({ silent: true });
                 showNotification('雲端連接成功！');
-                
-                // 自動同步
-                await syncToCloud();
             } catch (error) {
-                console.error('Firebase 初始化失敗:', error);
+                console.error('Supabase 連接失敗:', error);
                 updateSyncStatus('error', '連接失敗');
-                alert('連接失敗，請檢查 Firebase 配置');
+                alert('連接失敗：' + error.message);
             }
         }
 
-        async function syncToCloud() {
-            if (!isSyncEnabled || !db) {
-                alert('請先連接雲端！');
+        async function syncToCloud(options = {}) {
+            const silent = Boolean(options.silent);
+            if (!isSyncEnabled || !supabaseClient) {
+                if (!silent) alert('請先連接雲端！');
                 return;
             }
 
-            updateSyncStatus('syncing', '上傳中...');
+            if (!silent) updateSyncStatus('syncing', '上傳中...');
 
             try {
                 const userData = {
@@ -2291,55 +2420,64 @@
                     lastUpdated: new Date().toISOString()
                 };
 
-                await db.collection('users').doc(currentUserId).set(userData);
+                const { error } = await supabaseClient
+                    .from('gtd_sync')
+                    .upsert({
+                        user_id: currentUserId,
+                        data: userData,
+                        updated_at: userData.lastUpdated
+                    }, { onConflict: 'user_id' });
+
+                if (error) throw error;
                 
                 updateSyncStatus('connected', '已同步');
-                showNotification('數據已上傳到雲端！');
+                if (!silent) showNotification('數據已上傳到雲端！');
             } catch (error) {
                 console.error('上傳失敗:', error);
                 updateSyncStatus('error', '上傳失敗');
-                alert('上傳失敗：' + error.message);
+                if (!silent) alert('上傳失敗：' + error.message);
             }
         }
 
         async function syncFromCloud() {
-            if (!isSyncEnabled || !db) {
-                alert('請先連接雲端！');
+            await loadFromCloud();
+        }
+
+        async function loadFromCloud(options = {}) {
+            const silent = Boolean(options.silent);
+            if (!isSyncEnabled || !supabaseClient) {
+                if (!silent) alert('請先連接雲端！');
                 return;
             }
 
-            updateSyncStatus('syncing', '下載中...');
+            if (!silent) updateSyncStatus('syncing', '下載中...');
 
             try {
-                const doc = await db.collection('users').doc(currentUserId).get();
-                
-                if (doc.exists) {
-                    const data = doc.data();
-                    
-                    if (confirm('這將覆蓋本地數據，確定要繼續嗎？')) {
-                        tasks = data.tasks || [];
-                        dailyGoals = data.dailyGoals || [];
-                        goalsDate = data.goalsDate || new Date().toDateString();
-                        
-                        localStorage.setItem('gtd-tasks', JSON.stringify(tasks));
-                        localStorage.setItem('daily-goals', JSON.stringify(dailyGoals));
-                        localStorage.setItem('goals-date', goalsDate);
-                        
-                        renderTasks();
-                        updateStats();
-                        renderGoals();
-                        
-                        updateSyncStatus('connected', '已同步');
-                        showNotification('數據已從雲端下載！');
-                    }
-                } else {
-                    updateSyncStatus('connected', '雲端無數據');
-                    alert('雲端沒有找到數據');
-                }
+                const { data: row, error } = await supabaseClient
+                    .from('gtd_sync')
+                    .select('data')
+                    .eq('user_id', currentUserId)
+                    .maybeSingle();
+
+                if (error) throw error;
+
+                const data = row && row.data ? row.data : {};
+                tasks = data.tasks || [];
+                dailyGoals = data.dailyGoals || [];
+                goalsDate = data.goalsDate || new Date().toDateString();
+
+                renderTasks();
+                updateStats();
+                renderGoals();
+                renderCalendar();
+                renderTagFilters();
+
+                updateSyncStatus('connected', row && row.data ? '已載入雲端資料' : '雲端無資料');
+                if (!silent) showNotification(row && row.data ? '數據已從雲端下載！' : '雲端沒有找到數據');
             } catch (error) {
                 console.error('下載失敗:', error);
                 updateSyncStatus('error', '下載失敗');
-                alert('下載失敗：' + error.message);
+                if (!silent) alert('下載失敗：' + error.message);
             }
         }
 
@@ -2358,13 +2496,16 @@
             renderCharts();
         }
 
-        // 保存任務到本地存儲
+        // 保存任務到 Supabase
         function saveTasks() {
-            localStorage.setItem('gtd-tasks', JSON.stringify(tasks));
+            if (isSyncEnabled) {
+                syncToCloud({ silent: true });
+            }
         }
 
         // 清空收集箱
         function clearInbox() {
+            if (!requireCloudSync('任務')) return;
             const inboxTasks = tasks.filter(t => t.category === 'inbox' && !t.completed);
             if (inboxTasks.length === 0) {
                 showNotification('收集箱已經是空的！');
@@ -2415,6 +2556,7 @@
 
         // 清除已完成
         function clearCompleted() {
+            if (!requireCloudSync('任務')) return;
             const completedTasks = tasks.filter(t => t.completed);
             if (completedTasks.length === 0) {
                 showNotification('沒有已完成的任務！');
@@ -2449,6 +2591,22 @@
                 low: '低優先'
             };
             return labels[priority] || priority;
+        }
+
+        function getScopeLabel(scope) {
+            const labels = {
+                personal: '\u500b\u4eba',
+                school: '\u5b78\u6821',
+                family: '\u5bb6\u5ead',
+                work: '\u5de5\u4f5c',
+                other: '\u5176\u4ed6'
+            };
+            return labels[scope] || '\u500b\u4eba';
+        }
+
+        function normalizeUrl(url) {
+            if (!url) return '';
+            return /^https?:\/\//i.test(url) ? url : `https://${url}`;
         }
 
         function formatDate(dateString) {
@@ -2506,3 +2664,4 @@
     </script>
 </body>
 </html>
+
